@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pt
+model/
+input_video/
+output_videos/
+runs/
+stubs/
+*.mp4
+*.avi
+*.pkl
+tempCodeRunnerFile.py
