@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basketball analysis with YOLO</title>
+<meta name="description" content="Player and ball tracking on basketball footage: teams by shirt colour, possession, passes and turnovers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Basketball analysis</h1>
+    <p>YOLO finds the players and the ball in every frame. Everything else on this page (who is on which team, who has the ball, when it was passed) is worked out from those boxes.</p>
+  </div>
+  <a href="https://github.com/titan007-A/Basketball_YOLO_analysis">Code on GitHub</a>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="screen" id="screen">
+      <video id="video" src="sample.mp4" playsinline muted preload="auto"></video>
+      <canvas id="overlay"></canvas>
+      <div class="loading" id="loading">Loading tracks…</div>
+    </div>
+
+    <div class="bar">
+      <button id="play" aria-label="Play or pause">Play</button>
+      <div class="timeline" id="timeline" title="Click to jump">
+        <canvas id="strip" height="28"></canvas>
+        <i id="cursor"></i>
+      </div>
+      <span class="time" id="time">0.0 s</span>
+      <select id="speed" aria-label="Speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+    </div>
+    <p class="legend"><span><i id="sw1"></i> Team 1 has the ball</span><span><i id="sw2"></i> Team 2 has the ball</span><span><b class="tick pass"></b> pass</span><span><b class="tick turn"></b> turnover</span></p>
+
+    <div class="toggles" id="toggles">
+      <label><input type="checkbox" data-k="players" checked> Players</label>
+      <label><input type="checkbox" data-k="ids" checked> Track numbers</label>
+      <label><input type="checkbox" data-k="ball" checked> Ball</label>
+      <label><input type="checkbox" data-k="trail" checked> Ball trail</label>
+      <label><input type="checkbox" data-k="holder" checked> Ball holder</label>
+      <label><input type="checkbox" data-k="boxes"> Raw boxes</label>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Possession <small id="sofar">whole clip</small></h2>
+      <div class="split"><b id="p1">–</b><div class="meter"><i id="m1"></i><i id="m2"></i></div><b id="p2">–</b></div>
+      <div class="nums"><div><b id="passes">–</b><span>passes</span></div><div><b id="turns">–</b><span>turnovers</span></div><div><b id="ballpct">–</b><span>frames with ball found</span></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Players <small>click one to follow</small></h2>
+      <table id="players"><thead><tr><th>#</th><th>Team</th><th>On screen</th><th>With ball</th><th>Passes</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Events</h2>
+      <ol id="events" class="events"></ol>
+    </div>
+  </aside>
+</main>
+
+<section class="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Detect.</b> A YOLO11 model runs on every frame and returns boxes for people and for the ball.</li>
+    <li><b>Track.</b> ByteTrack links the person boxes from frame to frame, so each player keeps one number.</li>
+    <li><b>Keep the court.</b> The model also finds the crowd and the bench. A box is kept only when the strip of pixels under its feet is the colour of the floor.</li>
+    <li><b>Teams.</b> The chest colour of each track is sampled over time and clustered into two groups. Anything far from both groups, usually a referee, is left out.</li>
+    <li><b>Ball.</b> Only the most confident ball box per frame is kept, impossible jumps are dropped, and short gaps are filled with a straight line. Filled positions are drawn as a thin ring.</li>
+    <li><b>Possession.</b> The ball belongs to the nearest player once it has stayed with them for six frames in a row. A change of holder inside a team is a pass; across teams, a turnover.</li>
+  </ol>
+  <h2>Where it goes wrong</h2>
+  <ul>
+    <li>The ball is a few pixels wide in this footage and is hidden a lot of the time, so possession is a best guess, not a scorer's record.</li>
+    <li>When players cross, the tracker sometimes swaps their numbers or hands out a new one. The same person can appear twice in the table.</li>
+    <li>Nothing here is in real-world units. Without mapping the court to a top-down view there is no speed or distance, and that is the next thing I want to add.</li>
+  </ul>
+  <p class="credit">Clip: Canberra Capitals game, 13 November 2011, filmed by LauraHale, from Wikimedia Commons, licensed CC BY-SA 3.0. Shortened and re-encoded.</p>
+</section>
+<script src="viewer.js"></script>
+</body>
+</html>
