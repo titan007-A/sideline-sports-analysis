@@ -2,7 +2,7 @@
 
 Tracks the players in a match video, splits them into two teams by shirt colour, follows the ball when it can be seen, and builds heatmaps and movement numbers. It started as a basketball-only project; the browser version now works on any sport where people run around a field or court.
 
-**Open it: https://sideline-sports.vercel.app**
+**Open it: https://sideline-sports-pi.vercel.app**
 
 ![Sideline analysing a basketball clip](docs/sideline.jpg)
 
