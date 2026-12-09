@@ -1,13 +1,15 @@
 venv/
 .venv/
 __pycache__/
+.pytest_cache/
 *.pt
 model/
 input_video/
 output_videos/
 runs/
 stubs/
-*.mp4
 *.avi
 *.pkl
+/*.mp4
+.vercel/
 tempCodeRunnerFile.py

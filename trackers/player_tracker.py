@@ -1,57 +1,43 @@
 from ultralytics import YOLO
-import supervision as sv 
-import sys 
-sys.path.append('../')
+
 from utils import read_stub, save_stub
+
+# My own fine-tuned weights call the class "Player". The stock COCO weights call it "person".
+PLAYER_NAMES = ("Player", "player", "person")
 
 
 class Player_tracker:
-    def __init__(self,model_path):
-        self.tracker = sv.ByteTrack()
-        self.model = YOLO(model_path)
+    """
+    Detects people and links them across frames with ByteTrack, so a player
+    keeps the same number for as long as the tracker can follow them.
 
-    def detect_frames(self,frames):
-        batch_size = 20
-        detections = []
-        for i in range(0,len(frames),batch_size):
-            detections_batch = self.model.predict(frames[i:i+batch_size],conf=0.5)
-            detections += detections_batch
-        return detections
+    I first did this with supervision's ByteTrack. Newer supervision releases
+    no longer ship it, so this uses the ByteTrack that comes with ultralytics.
+    """
+
+    def __init__(self, model_path, conf=0.3, imgsz=1280):
+        self.model = YOLO(model_path)
+        self.conf = conf
+        self.imgsz = imgsz  # players far from the camera are only a few pixels wide at 640
+        names_inv = {v: k for k, v in self.model.names.items()}
+        self.player_cls = next((names_inv[n] for n in PLAYER_NAMES if n in names_inv), None)
+        if self.player_cls is None:
+            raise ValueError(f"No player class in {model_path}. Classes: {list(names_inv)}")
 
     def get_object_tracks(self, frames, read_from_stub=False, stub_path=None):
-
-            tracks = read_stub(read_from_stub,stub_path)
-            if tracks is not None:
-                if len(tracks) == len(frames):
-                    return tracks
-        
-            # 1. Get detections for all frames
-            detections = self.detect_frames(frames)
-            
-            # 2. Initialize the tracks list (one empty dict per frame)
-            tracks = [{} for _ in range(len(frames))]
-
-            for frame_num, detection in enumerate(detections):
-                # Get class names and create an inverse mapping (name -> id)
-                cls_names = detection.names
-                class_names_inv = {v: k for k, v in cls_names.items()}
-                
-                # Convert YOLO results to Supervision format
-                detection_supervision = sv.Detections.from_ultralytics(detection)
-
-                # Update tracker with current frame detections
-                detection_with_tracks = self.tracker.update_with_detections(detection_supervision)
-
-                    # Iterate using the length of the detections found in this frame
-                for i in range(len(detection_with_tracks)):
-                    # Pull data using the index 'i' from the internal arrays
-                    bbox = detection_with_tracks.xyxy[i].tolist()
-                    cls_id = detection_with_tracks.class_id[i]
-                    track_id = detection_with_tracks.tracker_id[i]
-
-                    # Filter for the "Player" class
-                    if cls_id == class_names_inv.get("Player"):
-                        tracks[frame_num][track_id] = {"bbox": bbox}
-            save_stub(stub_path,tracks)
-
+        tracks = read_stub(read_from_stub, stub_path)
+        if tracks is not None and len(tracks) == len(frames):
             return tracks
+
+        tracks = [{} for _ in range(len(frames))]
+        for frame_num, frame in enumerate(frames):
+            # persist=True keeps the tracker's memory between calls
+            result = self.model.track(frame, persist=True, tracker="bytetrack.yaml", conf=self.conf, imgsz=self.imgsz,
+                                      classes=[self.player_cls], verbose=False)[0]
+            if result.boxes.id is None:
+                continue
+            for bbox, track_id in zip(result.boxes.xyxy.tolist(), result.boxes.id.int().tolist()):
+                tracks[frame_num][track_id] = {"bbox": bbox}
+
+        save_stub(stub_path, tracks)
+        return tracks
